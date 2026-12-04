@@ -66,7 +66,7 @@ const TYPES = [
 
 R.start({
   id: 'reglet-police', name: 'Reglet Livre de police', registerTitle: 'Registre des objets mobiliers (art. 321-7 et R321-3 et suivants du code pénal)',
-  registerLabel: 'Registre', registerGroups: [{ label: 'Objets acquis', types: ['objet'] }], types: TYPES, demoLimit: 25, price: '49 € TTC', buyUrl: 'https://payhip.com/b/qkMGE',
+  registerLabel: 'Registre', registerGroups: [{ label: 'Objets acquis', types: ['objet'] }], types: TYPES, demoLimit: 25, consultLog: true, price: '49 € TTC', buyUrl: 'https://payhip.com/b/qkMGE',
   publicKey: 'ac0tXLjtqH1cqcCNliweBFikVKUlNzyK0raG5lNviH4',
   settings: [
     { k: 'nom', label: 'Nom commercial' }, { k: 'exploitant', label: 'Exploitant ou dirigeant' },
