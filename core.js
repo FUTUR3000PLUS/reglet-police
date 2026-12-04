@@ -50,6 +50,19 @@ const R = (() => {
   const kvGet = k => tx('kv', 'readonly', s => s.get(k));
   const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
 
+  // Journal des consultations (arrêté du 15 mai 2020, art. 3, 2°) : identifiant, date, heure, objet. Conservé un an.
+  const CONSULT_KEEP_MS = 366 * 24 * 3600 * 1000;
+  async function logConsult(objet) {
+    if (!APP || !APP.consultLog) return;
+    const now = Date.now();
+    const list = ((await kvGet('consultations')) || []).filter(x => now - Date.parse(x.ts) < CONSULT_KEEP_MS);
+    const last = list[list.length - 1];
+    if (!(last && last.objet === objet && now - Date.parse(last.ts) < 60000)) {
+      list.push({ ts: new Date(now).toISOString(), qui: (await kvGet('operateur')) || '(non renseigné)', objet });
+    }
+    await kvSet('consultations', list);
+  }
+
   let cache = [];
   async function load() { cache = (await all()).sort((a, b) => a.seq - b.seq); return cache; }
 
@@ -264,12 +277,13 @@ const R = (() => {
   }
 
   async function registerView() {
+    logConsult('Consultation du registre');
     const st = (await kvGet('settings')) || {};
     const v = await verify();
     const wrap = h('div', { class: 'register' });
     wrap.append(filters(() => render()));
     wrap.append(h('div', { class: 'actions no-print' },
-      h('button', { class: 'primary', onclick: () => window.print() }, 'Imprimer / PDF'),
+      h('button', { class: 'primary', onclick: () => { logConsult('Impression du registre'); window.print(); } }, 'Imprimer / PDF'),
       h('button', { onclick: exportCSV }, 'Export tableur (CSV)'),
       h('button', { onclick: backup }, 'Sauvegarde complète')));
     const head = h('div', { class: 'reghead' },
@@ -339,10 +353,22 @@ const R = (() => {
       h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: backup }, 'Télécharger la sauvegarde'),
         h('label', { class: 'btn' }, 'Restaurer un fichier', h('input', { type: 'file', accept: '.json', hidden: true, onchange: restore }))));
     box.append(bk);
+    if (APP.consultLog) {
+      const cl = (await kvGet('consultations')) || [];
+      box.append(h('div', { class: 'card' }, h('h2', {}, 'Journal des consultations'),
+        h('p', {}, `Chaque consultation, impression, export et sauvegarde du registre est enregistré avec le nom de l'opérateur, la date, l'heure et l'objet, et conservé un an (arrêté du 15 mai 2020, art. 3). ${cl.length} entrée(s) à ce jour. Renseignez le nom de l'opérateur ci-dessus.`),
+        h('div', { class: 'actions' }, h('button', { onclick: () => {
+          const csv = '﻿' + [['Date et heure', 'Consultant', 'Objet'], ...cl.map(x => [fmtDT(x.ts), x.qui, x.objet])]
+            .map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+          const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `${APP.id}-consultations-${today()}.csv` });
+          document.body.append(a); a.click(); a.remove();
+        } }, 'Exporter le journal (CSV)'))));
+    }
     return box;
   }
 
   async function backup() {
+    logConsult('Sauvegarde complète du registre');
     const payload = { app: APP.id, version: 1, exported: new Date().toISOString(), settings: await kvGet('settings'), journal: cache };
     const v = await verify();
     payload.seal = v.last;
@@ -367,6 +393,7 @@ const R = (() => {
   }
 
   function exportCSV() {
+    logConsult('Export du registre (CSV)');
     const lines = [];
     for (const T of APP.types) {
       const rows = filtered([T.id]); if (!rows.length) continue;

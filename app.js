@@ -29,8 +29,9 @@ const TYPES = [
       { k: 'pauto', label: 'Autorité de délivrance', required: true, help: 'Préfecture, mairie, consulat…' },
       { k: 'nature', label: 'Nature de l\'objet', required: true, help: 'Ex. commode, bague, lot de livres' },
       { k: 'desc', label: 'Description', type: 'textarea', required: true, help: 'Matière, dimensions, et tout signe d\'identification : nom, signature, monogramme, poinçon, numéro de série' },
-      { k: 'provenance', label: 'Provenance', help: 'Origine déclarée de l\'objet' },
+      { k: 'provenance', label: 'Provenance', required: true, help: 'Origine déclarée de l\'objet (R321-3, 3°). Obligatoire' },
       { k: 'lot', label: 'Lot regroupé (objets de moins de 60 € pièce)', type: 'bool' },
+      { k: 'interet', label: 'Un des objets présente un intérêt artistique ou historique', type: 'bool', showIf: d => d.lot, help: 'Dans ce cas le regroupement est interdit : une ligne par objet (R321-3, dernier alinéa)' },
       { k: 'nb', label: 'Nombre d\'objets du lot', type: 'number', showIf: d => d.lot },
       { k: 'prix', label: 'Prix d\'achat', type: 'number', unit: '€', required: true, showIf: onereux },
       { k: 'valeur', label: 'Valeur vénale estimée', type: 'number', unit: '€', required: true, showIf: d => d.op && !onereux(d) },
@@ -39,6 +40,7 @@ const TYPES = [
     ],
     validate: d => {
       if (d.pdate && d.pdate > R.today()) return 'La date de délivrance de la pièce est dans le futur.';
+      if (d.lot && d.interet) return 'Lot regroupé impossible : un objet présentant un intérêt artistique ou historique doit être enregistré seul.';
       if (d.lot && d.nb && (d.prix || d.valeur) / d.nb > 60) return 'Lot regroupé : la valeur unitaire dépasse 60 €. Enregistrez ces objets séparément.';
       return null;
     },
@@ -64,7 +66,7 @@ const TYPES = [
 
 R.start({
   id: 'reglet-police', name: 'Reglet Livre de police', registerTitle: 'Registre des objets mobiliers (art. 321-7 et R321-3 et suivants du code pénal)',
-  registerLabel: 'Registre', registerGroups: [{ label: 'Objets acquis', types: ['objet'] }], types: TYPES, demoLimit: 25, price: '49 € TTC', buyUrl: 'https://payhip.com/b/qkMGE',
+  registerLabel: 'Registre', registerGroups: [{ label: 'Objets acquis', types: ['objet'] }], types: TYPES, demoLimit: 25, consultLog: true, price: '49 € TTC', buyUrl: 'https://payhip.com/b/qkMGE',
   publicKey: 'ac0tXLjtqH1cqcCNliweBFikVKUlNzyK0raG5lNviH4',
   settings: [
     { k: 'nom', label: 'Nom commercial' }, { k: 'exploitant', label: 'Exploitant ou dirigeant' },
